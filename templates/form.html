@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>물품검사(수)조서 HWPX 생성기</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body data-theme="verdant-saas-21">
+  <div class="ambient ambient-one"></div>
+  <div class="ambient ambient-two"></div>
+  <main class="shell">
+    <nav class="topbar" aria-label="주요 메뉴">
+      <a class="brand" href="/" aria-label="홈">
+        <span class="brand-mark">V</span>
+        <span>
+          <strong>VERDANT DOCS</strong>
+          <small>Inspection HWPX Automation</small>
+        </span>
+      </a>
+      <div class="topbar-links">
+        <a href="#expense_doc">지출문서 업로드</a>
+        <a href="#inspection_form">검수조서 작성</a>
+        <a href="/api/history">작성 이력</a>
+      </div>
+    </nav>
+
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow"><span></span> HWPX 자동 작성 · 지출문서 정보 추출</p>
+        <h1>물품검사(수)조서를<br/><em>간편하게 작성</em>합니다.</h1>
+        <p class="lead">지출문서에서 계약건명, 납품자, 금액, 날짜를 추출하고 기존 한글 서식에 맞춰 물품검사(수)조서를 생성합니다.</p>
+        <div class="hero-actions">
+          <a class="pill-cta" href="#expense_doc">지출문서 업로드</a>
+          <a class="ghost-cta" href="#inspection_form">직접 입력</a>
+        </div>
+      </div>
+      <div class="hero-card">
+        <small>Current Template</small>
+        <strong>물품검사(수)조서</strong>
+        <span>원본 HWPX 서식 유지 · 사진 교체 · 금액 한글표기 · 이력 자동저장</span>
+        <div class="status-row"><b></b> Local FastAPI Ready</div>
+      </div>
+    </section>
+
+    <section class="history-panel">
+      <div>
+        <h2>이전 작성 내역 불러오기</h2>
+        <p>HWPX를 생성할 때마다 입력값이 자동 저장됩니다. 이전 내역을 선택하면 사진을 제외한 모든 항목이 즉시 채워집니다.</p>
+      </div>
+      <div class="history-controls">
+        <select id="history_select">
+          <option value="">저장된 내역 선택</option>
+          {% for item in history %}
+          <option value="{{ loop.index0 }}">{{ item.label }}</option>
+          {% endfor %}
+        </select>
+        <button type="button" id="load_history_btn" class="secondary-btn">불러오기</button>
+      </div>
+      <small id="history_status">저장 위치: C:\\coding\\hwpx-item-inspection\\data\\history.json</small>
+    </section>
+
+    <section class="history-panel expense-panel">
+      <div>
+        <h2>지출문서 업로드</h2>
+        <p>계약·지출 관련 문서(HWPX, DOCX, TXT)를 올리면 건명, 납품자, 금액, 날짜, 품목을 추출해서 아래 입력칸에 자동 반영합니다.</p>
+      </div>
+      <div class="history-controls">
+        <input id="expense_doc" type="file" accept=".hwpx,.docx,.txt,.csv,.xml" />
+        <button type="button" id="extract_expense_btn" class="secondary-btn">정보 추출</button>
+      </div>
+      <details class="extract-preview">
+        <summary id="expense_status">지출문서를 업로드하면 추출 결과가 여기에 표시됩니다.</summary>
+        <pre id="expense_preview"></pre>
+      </details>
+    </section>
+
+    <section class="guide-panel" aria-label="사용 순서 안내">
+      <div class="guide-head">
+        <span>사용 순서</span>
+        <strong>지출문서에서 추출 → 내용 확인 → HWPX 생성</strong>
+      </div>
+      <ol class="guide-steps">
+        <li><b>1</b><span>위의 <em>지출문서 업로드</em>에서 파일을 선택하고 <em>정보 추출</em>을 누릅니다.</span></li>
+        <li><b>2</b><span>아래 입력칸에 채워진 계약건명, 납품자, 금액, 날짜, 품목을 한 번 확인합니다.</span></li>
+        <li><b>3</b><span>문서번호는 비워둡니다. <em>HWPX 생성·다운로드</em>를 누르면 자동으로 입력됩니다.</span></li>
+        <li><b>4</b><span>사진을 올리면 원본 사진이 교체되고, 사진이 없으면 기존 사진을 유지합니다.</span></li>
+      </ol>
+    </section>
+
+    <form id="inspection_form" action="/generate" method="post" enctype="multipart/form-data" class="form-grid">
+      <section class="card wide">
+        <h2>1. 기본정보</h2>
+        <p class="section-help">문서 제목 물품명은 HWPX 제목 괄호 안에 들어갑니다. 문서번호는 화면에서는 비워두고, 생성 시 서버가 자동으로 부여합니다.</p>
+        <div class="grid two">
+          <label>문서 제목 물품명<input name="doc_title_item" value="{{ d.doc_title_item }}" required></label>
+          <label>문서번호<input name="document_no" value="" placeholder="생성 시 자동 입력" readonly aria-readonly="true" tabindex="-1" title="문서번호는 HWPX 생성 시 자동으로 입력됩니다."><small>생성 시 자동 입력 · 수정 불가</small></label>
+          <label>수신<input name="receiver" value="{{ d.receiver }}" required></label>
+          <label>센터명<input name="center_name" value="{{ d.center_name }}" required></label>
+          <label>검수자 직급<input name="inspector_rank" value="{{ d.inspector_rank }}" required></label>
+          <label>검수자 성명<input name="inspector_name" value="{{ d.inspector_name }}" required></label>
+        </div>
+      </section>
+
+      <section class="card wide">
+        <h2>2. 계약·납품정보</h2>
+        <p class="section-help">지출문서에서 추출된 내용이 가장 많이 들어가는 영역입니다. 금액을 입력하면 한글 금액 표기가 자동으로 계산됩니다.</p>
+        <label>계약건명<input name="contract_name" value="{{ d.contract_name }}" required></label>
+        <div class="grid two">
+          <label>납품자 상호<input name="supplier_name" value="{{ d.supplier_name }}" required></label>
+          <label>납품자 주소<input name="supplier_address" value="{{ d.supplier_address }}"></label>
+          <label>납품자 성명<input name="supplier_person" value="{{ d.supplier_person }}"></label>
+          <label>계약금액<input id="contract_amount" name="contract_amount" type="number" value="{{ d.contract_amount }}" required><small id="amount_hint">{{ d.contract_amount_text }}</small></label>
+          <label>계약체결일<input name="contract_date" value="{{ d.contract_date }}" required></label>
+          <label>납품기한<input name="delivery_deadline" value="{{ d.delivery_deadline }}" required></label>
+          <label>납품일<input name="delivery_date" value="{{ d.delivery_date }}" required></label>
+          <label>검사(수)일<input name="inspection_date" value="{{ d.inspection_date }}" required></label>
+          <label class="span2">검사(수)장소<input name="inspection_place" value="{{ d.inspection_place }}" required></label>
+        </div>
+      </section>
+
+      <section class="card wide">
+        <h2>3. 물품내역</h2>
+        <p class="section-help">단가와 수량은 검수조서 표 안에 들어갑니다. 대부분 1개 구매 건이면 계약수량 1, 전회까지 0, 금회 검사수량 1로 두면 됩니다.</p>
+        <div class="grid four">
+          <label>물품명<input name="item_name" value="{{ d.item_name }}" required></label>
+          <label>단위<input name="unit" value="{{ d.unit }}" required></label>
+          <label>단가<input id="unit_price" name="unit_price" type="number" value="{{ d.unit_price }}" required></label>
+          <label>계약수량<input name="contract_quantity" type="number" value="{{ d.contract_quantity }}" required></label>
+          <label>전회까지 납품수량<input name="previous_quantity" type="number" value="{{ d.previous_quantity }}" required></label>
+          <label>금회 검사수량<input name="inspection_quantity" type="number" value="{{ d.inspection_quantity }}" required></label>
+          <label class="span2">비고<input name="remark" value="{{ d.remark }}"></label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>4. 검수 체크</h2>
+        <p class="section-help">특이사항이 없으면 기본값 그대로 두면 됩니다. 선택값은 HWPX의 ○ 표시로 반영됩니다.</p>
+        <label>수량 일치 여부<select name="quantity_ok"><option selected>예</option><option>아니오</option></select></label>
+        <label>계약규격/외형 일치 여부<select name="spec_ok"><option selected>예</option><option>아니오</option></select></label>
+        <label>특허 등 특수기능<select name="special_feature"><option>예</option><option selected>해당없음</option></select></label>
+        <label>구성품 부착 여부<select name="components_ok"><option>예</option><option>아니오</option><option selected>해당없음</option></select></label>
+        <label>물품관리시스템<select name="asset_registration"><option selected>비대상</option><option>대상-등록</option><option>대상-미등록</option></select></label>
+      </section>
+
+      <section class="card">
+        <h2>5. 검수사진</h2>
+        <p class="section-help">물품 사진을 넣으면 원본 HWPX 사진 위치에 자동 삽입됩니다. 사진이 없을 때는 비워두세요.</p>
+        <label>사진 설명<input name="photo_caption" value="{{ d.photo_caption }}" required></label>
+        <label>사진 업로드<input name="photo" type="file" accept="image/*"></label>
+        <p class="note">사진을 올리지 않으면 원본 HWPX의 기존 사진을 유지합니다. 업로드 시 PNG로 압축·교체됩니다.</p>
+      </section>
+
+      <section class="actions wide">
+        <button type="submit">HWPX 생성·다운로드</button>
+        <p>생성 파일은 서버의 <code>output/</code> 폴더에도 저장됩니다.</p>
+      </section>
+    </form>
+  </main>
+  <script>
+    const historyItems = {{ history | tojson }};
+    const form = document.querySelector('#inspection_form');
+    const amount = document.querySelector('#contract_amount');
+    const unitPrice = document.querySelector('#unit_price');
+    const hint = document.querySelector('#amount_hint');
+    const historySelect = document.querySelector('#history_select');
+    const historyButton = document.querySelector('#load_history_btn');
+    const historyStatus = document.querySelector('#history_status');
+    const expenseDoc = document.querySelector('#expense_doc');
+    const extractExpenseButton = document.querySelector('#extract_expense_btn');
+    const expenseStatus = document.querySelector('#expense_status');
+    const expensePreview = document.querySelector('#expense_preview');
+
+    async function refreshMoney() {
+      const value = amount.value || 0;
+      try {
+        const res = await fetch(`/api/money/${value}`);
+        const data = await res.json();
+        hint.textContent = data.text;
+      } catch (e) {}
+    }
+
+    function setField(name, value) {
+      const el = form.querySelector(`[name="${name}"]`);
+      if (!el || el.type === 'file' || el.name === 'document_no') return;
+      el.value = value ?? '';
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    function applyHistoryRecord(record) {
+      if (!record) return;
+      Object.entries(record).forEach(([key, value]) => {
+        if (['saved_at', 'label'].includes(key)) return;
+        setField(key, value);
+      });
+      refreshMoney();
+      historyStatus.textContent = `불러옴: ${record.label || record.doc_title_item || '이전 내역'}`;
+    }
+
+    historyButton.addEventListener('click', () => {
+      const index = historySelect.value;
+      if (index === '') {
+        historyStatus.textContent = '불러올 내역을 먼저 선택하세요.';
+        return;
+      }
+      applyHistoryRecord(historyItems[Number(index)]);
+    });
+
+    historySelect.addEventListener('change', () => {
+      if (historySelect.value !== '') applyHistoryRecord(historyItems[Number(historySelect.value)]);
+    });
+
+    extractExpenseButton.addEventListener('click', async () => {
+      if (!expenseDoc.files.length) {
+        expenseStatus.textContent = '먼저 지출문서를 선택하세요.';
+        return;
+      }
+      const payload = new FormData();
+      payload.append('expense_doc', expenseDoc.files[0]);
+      extractExpenseButton.disabled = true;
+      expenseStatus.textContent = '지출문서에서 정보를 추출하는 중입니다...';
+      expensePreview.textContent = '';
+      try {
+        const res = await fetch('/api/extract-expense', { method: 'POST', body: payload });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        Object.entries(data.fields || {}).forEach(([key, value]) => setField(key, value));
+        refreshMoney();
+        const names = Object.keys(data.fields || {});
+        expenseStatus.textContent = `${data.filename || '지출문서'}: ${data.message || ''} (${names.join(', ')})`;
+        expensePreview.textContent = data.preview || '추출된 본문 미리보기가 없습니다.';
+      } catch (err) {
+        expenseStatus.textContent = `추출 실패: ${err.message}. HWPX/DOCX/TXT 문서인지 확인하세요.`;
+      } finally {
+        extractExpenseButton.disabled = false;
+      }
+    });
+
+    amount.addEventListener('input', refreshMoney);
+    amount.addEventListener('change', () => { if (!unitPrice.value || unitPrice.value === '0') unitPrice.value = amount.value; });
+  </script>
+</body>
+</html>

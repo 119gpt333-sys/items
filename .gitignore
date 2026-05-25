@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.env
+.env.*
+!.env.example
+.vercel/
+output/
+data/history.json
+*.tmp.hwpx
+.DS_Store
